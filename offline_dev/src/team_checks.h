@@ -1,0 +1,101 @@
+#pragma once
+static int accountLeasePeer(const wchar_t* folder,const wchar_t* login,bool expected) {
+    wcscpy_s(root,folder);return loadAccount(ansi(login))==expected?0:3;
+}
+static void testTeamGovernance() {
+    auto savedRoot=std::wstring(root);auto folder=reborn::rootPath()+L"\\governance-checks-"+std::to_wstring(GetCurrentProcessId());
+    CreateDirectoryW(folder.c_str(),nullptr);CreateDirectoryW((folder+L"\\RebornData").c_str(),nullptr);wcscpy_s(root,folder.c_str());
+    check(loadAccount("GovernOwner") && createAccountCharacter("GovernOwner",77,150179999),"create governance founder");DWORD owner=localUserId;auto ownerPath=accountFile;
+    specialGrant(414011);check(specialCreateTeam("Governance"),"create governance team");
+    check(loadAccount("GovernMember") && createAccountCharacter("GovernMember",77,150179999),"create successor account");DWORD member=localUserId;auto memberPath=accountFile;
+    accountGold=123456;specialState.partner=123;specialState.blacklist.insert(321);specialGrant(414013);
+    specialState.combat.seconds=77;specialState.combat.teams[owner]={1,0,0,50};specialState.nextBoxOpen=2;NativeBoxReceipt opened;opened.serial=1;opened.box=414019;opened.gold=500;specialState.boxHistory.push_back(opened);
+    check(saveAccount(),"persist successor economy, social, combat and box audit fixture");
+    auto staleMember=specialState;
+    check(loadAccount("GovernThird") && createAccountCharacter("GovernThird",77,150179999),"create offline third member");DWORD third=localUserId;auto thirdPath=accountFile;
+    loadAccount("GovernOwner");check(specialInviteTeam(member) && specialInviteTeam(third),"invite governance members");
+    loadAccount("GovernMember");check(specialJoinTeam(owner),"successor joins team");staleMember=specialState;
+    loadAccount("GovernThird");check(specialJoinTeam(owner),"third member joins before transfer");
+    check(!specialInstateTeam(member,1),"ordinary member cannot appoint officers");
+    loadAccount("GovernOwner");
+    check(!specialInstateTeam(owner,1) && !specialInstateTeam(987654321,1) && !specialInstateTeam(member,3),"reject self, outsider and unknown team duties");
+    check(specialInstateTeam(member,1) && specialState.teamOfficers.count(member),"leader appoints native officer");
+    loadAccount("GovernMember");check(specialState.teamOfficers.count(member) && !specialTeamMessage("forged") && !specialInstateTeam(third,2),"officer duty survives login without granting leader permissions");
+    loadAccount("GovernOwner");check(specialInstateTeam(member,0) && !specialState.teamOfficers.count(member),"leader demotes officer to ordinary member");
+    accountFile=folder+L"\\missing\\account.ini";
+    check(!specialInstateTeam(member,2) && specialState.teamOwner==owner,"missing account lease blocks transfer");accountFile=ownerPath;
+    auto blocked=specialTransferPath(L"team-transfer.pending.ini.tmp");CreateDirectoryW(blocked.c_str(),nullptr);
+    check(!specialInstateTeam(member,2) && specialState.teamOwner==owner && readSpecialState(memberPath).teamOwner==owner,"intent write failure leaves both leaders unchanged");RemoveDirectoryW(blocked.c_str());
+    DWORD attrs=GetFileAttributesW(memberPath.c_str());check(SetFileAttributesW(memberPath.c_str(),attrs|FILE_ATTRIBUTE_READONLY)!=FALSE,"inject successor write failure after durable intent");
+    check(specialInstateTeam(member,2),"transfer commits durable intent before writing accounts");
+    check(GetFileAttributesW(specialTransferPath(L"team-transfer.pending.ini").c_str())!=INVALID_FILE_ATTRIBUTES && !saveAccount(),"partial materialization retains journal and blocks unrelated saves");
+    check(SetFileAttributesW(memberPath.c_str(),attrs)!=FALSE && specialRecoverTeamTransfer(),"recovery completes interrupted transfer after storage becomes writable");
+    auto recovered=readSpecialState(memberPath);check(recovered.combat.seconds==77 && recovered.combat.teams.at(owner).points==50 && recovered.nextBoxOpen==2 && recovered.boxHistory.size()==1 && recovered.boxHistory[0].gold==500,"team transfer recovery preserves personal combat contribution and box audit without duplicate sections");
+    check(specialRecoverTeamTransfer() && GetFileAttributesW(specialTransferPath(L"team-transfer.pending.ini").c_str())==INVALID_FILE_ATTRIBUTES,"recovery is idempotent and removes completed intent");
+    check(!specialTeamMessage("former leader") && !specialInstateTeam(third,1) && !specialLeaveTeam(true),"former leader immediately loses administrative rights");
+    loadAccount("GovernThird");check(specialState.team==owner && specialState.teamOwner==member,"offline third member resolves stable team ID after leader transfer");
+    loadAccount("GovernMember");
+    check(specialState.teamOwner==member && specialState.team==owner && accountGold==123456 && itemCounts[414013]==1 && specialState.partner==123 && specialState.blacklist.count(321),"new leader inherits team while inventory, gold and social state remain intact");
+    specialState=staleMember;accountGold+=7;check(saveAccount() && specialState.teamOwner==member,"stale online writer merges newer team revision before saving personal progress");
+    check(specialTeamMessage("successor announcement") && specialInstateTeam(third,1),"new leader can announce and appoint officers");
+    check(specialInstateTeam(owner,2),"new leader can transfer original team back to founder");
+    loadAccount("GovernOwner");check(specialState.teamOwner==owner && specialState.teamOfficers.count(third) && specialState.teamMessage=="successor announcement","return transfer preserves roster, officer and announcement");
+    check(specialKickTeam(third) && !specialState.teamOfficers.count(third),"kicking an officer removes durable appointment");
+    loadAccount("GovernThird");check(!specialState.team,"kicked offline officer loses membership after transfer");
+    loadAccount("GovernOwner");check(specialInstateTeam(member,2) && specialLeaveTeam(false),"former founder may leave transferred team");
+    specialGrant(414011);check(specialCreateTeam("FounderNewTeam") && specialState.team!=owner,"founder creating another team cannot reuse ID of transferred team");
+    check(specialLeaveTeam(true),"founder can disband independent second team");
+    loadAccount("GovernMember");check(specialState.team==owner && specialState.teamOwner==member && specialLeaveTeam(true),"second team does not affect transferred team or its leader");
+    loadAccount("GovernMember");check(!specialState.team && accountGold==123463,"disband clears successor membership without changing personal progress");
+    accountLease.release();DeleteFileW(ownerPath.c_str());DeleteFileW(memberPath.c_str());DeleteFileW(thirdPath.c_str());
+    RemoveDirectoryW((folder+L"\\RebornData").c_str());RemoveDirectoryW(folder.c_str());wcscpy_s(root,savedRoot.c_str());
+}
+static void testAccountLeasePeer(const std::wstring& folder,const wchar_t* login,bool expected) {
+    wchar_t executable[MAX_PATH];GetModuleFileNameW(nullptr,executable,MAX_PATH);
+    std::wstring args=L"\""+std::wstring(executable)+L"\" --account-peer \""+folder+L"\" "+login+(expected?L" 1":L" 0");
+    STARTUPINFOW startup={sizeof(startup)};PROCESS_INFORMATION process={};
+    check(CreateProcessW(executable,args.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,nullptr,&startup,&process)!=FALSE,"start isolated account lease peer");
+    check(WaitForSingleObject(process.hProcess,8000)==WAIT_OBJECT_0,"account lease peer exits");
+    DWORD exit=1;GetExitCodeProcess(process.hProcess,&exit);CloseHandle(process.hThread);CloseHandle(process.hProcess);
+    check(exit==0,expected?"other account or released account accepts a writer":"second process cannot login to leased account");
+}
+static void testTeamsAndLeases() {
+    auto savedRoot=std::wstring(root);auto folder=reborn::rootPath()+L"\\team-checks-"+std::to_wstring(GetCurrentProcessId());
+    CreateDirectoryW(folder.c_str(),nullptr);CreateDirectoryW((folder+L"\\RebornData").c_str(),nullptr);wcscpy_s(root,folder.c_str());
+    check(loadAccount("TeamOwner") && createAccountCharacter("TeamOwner",77,150179999),"create isolated team owner");DWORD owner=localUserId;auto ownerPath=accountFile;
+    testAccountLeasePeer(folder,L"TeamOwner",false);testAccountLeasePeer(folder,L"OtherAccount",true);
+    check(accountFile==ownerPath && characterName=="TeamOwner","rejected competing writer leaves current identity intact");
+    accountLease.release();testAccountLeasePeer(folder,L"TeamOwner",true);
+    check(loadAccount("TeamOwner"),"OS releases peer session handle on process exit");
+    specialGrant(414011);check(specialCreateTeam("TeamLifecycle"),"create team from original badge");
+    check(loadAccount("TeamMember") && createAccountCharacter("TeamMember",77,150179999),"create isolated team member");DWORD member=localUserId;auto memberPath=accountFile;
+    check(!specialJoinTeam(owner),"cannot join team without invitation");
+    check(loadAccount("TeamThird") && createAccountCharacter("TeamThird",77,150179999),"create isolated third member");DWORD third=localUserId;auto thirdPath=accountFile;
+    loadAccount("TeamOwner");check(specialInviteTeam(member) && specialInviteTeam(third),"leader persists invitations for two offline accounts");DWORD firstToken=specialState.teamInvites[member];
+    loadAccount("TeamMember");auto before=specialState;accountFile=folder+L"\\missing\\account.ini";
+    check(!specialJoinTeam(owner) && specialState.team==before.team,"failed join save cannot grant membership");accountFile=memberPath;
+    check(specialJoinTeam(owner) && specialState.teamToken==firstToken,"invited member accepts durable invitation");
+    check(!specialJoinTeam(owner) && !specialInviteTeam(third) && !specialKickTeam(third) && !specialLeaveTeam(true),"member cannot duplicate join, invite, kick or disband");
+    check(!specialTeamMessage("forged"),"member cannot overwrite leader announcement");
+    loadAccount("TeamMember");check(specialState.team==owner,"membership survives relogin");
+    accountFile=folder+L"\\missing\\account.ini";check(!specialLeaveTeam(false) && specialState.team==owner,"failed leave save retains membership");accountFile=memberPath;
+    check(specialLeaveTeam(false) && !specialJoinTeam(owner),"leaving consumes invitation and prevents stale rejoin");
+    loadAccount("TeamOwner");check(specialInviteTeam(member) && specialState.teamInvites[member]!=firstToken,"fresh invitation has new serial after leave");
+    loadAccount("TeamMember");check(specialJoinTeam(owner),"member can accept renewed invitation");
+    loadAccount("TeamOwner");check(specialTeamMessage(ansi(L"中文战队公告\n第二行")),"leader persists Chinese announcement");
+    accountFile=folder+L"\\missing\\account.ini";check(!specialKickTeam(member) && specialState.teamInvites.count(member),"failed kick save keeps invite and member");accountFile=ownerPath;
+    check(specialKickTeam(member),"leader revokes member invitation atomically");
+    loadAccount("TeamMember");check(!specialState.team && !specialJoinTeam(owner),"kicked member cleared on login and old invitation rejected");
+    loadAccount("TeamThird");check(specialJoinTeam(owner) && specialState.teamMessage==ansi(L"中文战队公告\n第二行"),"second member joins and receives original announcement");
+    loadAccount("TeamOwner");check(!specialLeaveTeam(false),"leader must disband instead of orphaning roster");
+    check(specialLeaveTeam(true),"leader disbands team in one account commit");
+    loadAccount("TeamThird");check(!specialState.team,"disband invalidates offline members without foreign account writes");
+    loadAccount("TeamOwner");specialGrant(414011);check(specialCreateTeam("TeamLifecycle"),"leader can recreate team with new badge");
+    loadAccount("TeamMember");check(!specialJoinTeam(owner),"old invite cannot join re-created team");
+    loadAccount("TeamOwner");check(specialInviteTeam(member),"re-created team accepts fresh invitation");auto token=specialState.teamInvites[member];
+    loadAccount("TeamMember");specialOfferedTeam=owner;specialOfferedToken=token;specialOfferedTo=member;
+    check(specialRejectTeam() && !specialJoinTeam(owner),"declining persists and blocks repeated accept");
+    loadAccount("TeamMember");check(!specialJoinTeam(owner),"decline receipt survives relogin");
+    accountLease.release();DeleteFileW(ownerPath.c_str());DeleteFileW(memberPath.c_str());DeleteFileW(thirdPath.c_str());
+    RemoveDirectoryW((folder+L"\\RebornData").c_str());RemoveDirectoryW(folder.c_str());wcscpy_s(root,savedRoot.c_str());
+}

@@ -1,0 +1,22 @@
+name: Windows x86 build and unit tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+      - name: Build source distribution
+        shell: cmd
+        run: offline_dev\build.cmd
+      - name: Nine C++ test suites
+        shell: cmd
+        run: offline_dev\tools\test.cmd
