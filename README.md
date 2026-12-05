@@ -52,15 +52,15 @@ Set-Location .\Patrix_CN0806_Server
 
 ```powershell
 # 构建服务端、客户端适配 DLL 和两个启动入口
-.\offline_devuild.cmd
+.\offline_dev\build.cmd
 if ($LASTEXITCODE -ne 0) { throw '构建失败，请检查编译输出。' }
 
 # 运行九套 C++ 单元测试
-.\offline_dev	ools	est.cmd
+.\offline_dev\tools\test.cmd
 if ($LASTEXITCODE -ne 0) { throw '单元测试失败。' }
 ```
 
-只需要服务端时，可单独执行 `.\offline_devuild_lan.cmd`。构建不需要 Python，也不需要先安装独立 MySQL 服务。
+只需要服务端时，可单独执行 `.\offline_dev\build_lan.cmd`。构建不需要 Python，也不需要先安装独立 MySQL 服务。
 
 | 输出文件 | 用途 |
 | --- | --- |

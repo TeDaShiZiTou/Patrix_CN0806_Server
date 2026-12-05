@@ -36,19 +36,17 @@ if (-not (Test-Path (Join-Path $client 'Game.exe'))) {
 }
 
 $programs = @(
-    '.uildin\PatrixLanServer.exe'
-    '.uildin\RebornNative.dll'
-    '.uildin\PatrixReborn.exe'
-    '.uildin\PatrixLauncher.exe'
+    '.\build\bin\PatrixLanServer.exe'
+    '.\build\bin\RebornNative.dll'
+    '.\build\bin\PatrixReborn.exe'
+    '.\build\bin\PatrixLauncher.exe'
 )
 Copy-Item -LiteralPath $programs -Destination $client
 
-$web = Join-Path $client 'offline_dev
-esources\web'
+$web = Join-Path $client 'offline_dev\resources\web'
 New-Item -ItemType Directory -Force -Path $web | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $client 'offline_dev\analysis') | Out-Null
-Copy-Item -Path '.\offline_dev
-esources\web\*.html' -Destination $web
+Copy-Item -Path '.\offline_dev\resources\web\*.html' -Destination $web
 
 Set-Location $client
 .\PatrixLauncher.exe
@@ -121,7 +119,7 @@ Patrix/
 .\PatrixLanServer.exe --port 31415
 ```
 
-从仓库根目录测试则使用 `.uildin\PatrixLanServer.exe --port 31415`。客户端用 `--lan-join` 连接该服务端；不要再用 `--lan-host` 启动相同端口。
+从仓库根目录测试则使用 `.\build\bin\PatrixLanServer.exe --port 31415`。客户端用 `--lan-join` 连接该服务端；不要再用 `--lan-host` 启动相同端口。
 
 成功启动后，标准输出包含下列格式，`N` 是编译时协议版本号：
 

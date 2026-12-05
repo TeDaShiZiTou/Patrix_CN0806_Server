@@ -31,14 +31,14 @@ Set-Location .\Patrix_CN0806_Server
 ### 仅服务端
 
 ```powershell
-.\offline_devuild_lan.cmd
+.\offline_dev\build_lan.cmd
 if ($LASTEXITCODE -ne 0) { throw '服务端构建失败。' }
 ```
 
 ### 完整构建
 
 ```powershell
-.\offline_devuild.cmd
+.\offline_dev\build.cmd
 if ($LASTEXITCODE -ne 0) { throw '完整构建失败。' }
 ```
 
@@ -60,7 +60,7 @@ if ($LASTEXITCODE -ne 0) { throw '完整构建失败。' }
 ## 单元测试
 
 ```powershell
-.\offline_dev	ools	est.cmd
+.\offline_dev\tools\test.cmd
 if ($LASTEXITCODE -ne 0) { throw '单元测试失败。' }
 ```
 
@@ -99,7 +99,7 @@ CI 验证编译与独立单元测试，不启动原版游戏，不代表实机�
 | 找不到 Visual C++ tools / `cl.exe` | 在 Visual Studio Installer 安装 C++ 桌面开发及 MSVC x86/x64；确认 `vswhere.exe` 存在 |
 | 提示需要 x86 Developer Prompt | 退出 x64 工具环境，重新打开 x86 Native Tools 命令提示符 |
 | 缺少 `Windows.h`、`rc.exe` 或 x86 系统库 | 安装完整 Windows SDK，并确认该 SDK 的 Include、Lib/x86 与 bin 工具可用 |
-| 路径包含空格时命令失败 | 通过 `.\offline_devuild.cmd` 调用，不手工拼接未加引号的编译命令 |
+| 路径包含空格时命令失败 | 通过 `.\offline_dev\build.cmd` 调用，不手工拼接未加引号的编译命令 |
 | 链接器无法写入 exe / DLL | 关闭正在使用该构建产物的测试程序或服务端后重试 |
 | 编译成功但启动器报告客户端缺失 | 构建目录不是游戏客户端目录；按[部署指南](docs/USAGE.md)准备原版文件并部署产物 |
 
