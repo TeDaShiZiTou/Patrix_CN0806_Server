@@ -1,40 +1,140 @@
-# Patrix_CN0806_Server
+![Patrix 纸客帝国](docs/assets/Patrix_Banner.png)
 
-面向《纸客帝国》中国大陆服 v1.8「女神之怒」客户端的 Windows C++ 模拟服务端及客户端适配层。
+# Patrix CN0806 Server
 
-本仓库是 **2026-12-05（香港日期）源码快照**，不是游戏客户端或可直接运行的整合包。原版程序、DLL、地图、贴图、音乐、解包素材、个人存档及账号数据均不包含。运行游戏需自行准备合法取得且版本匹配的客户端。
+**面向《纸客帝国》中国大陆服 v1.8「女神之怒」客户端的 Windows C++ 服务端与客户端适配项目。**
 
-## 实现与目录
+本地游戏 · 局域网大厅与房间 · PVP / PVE · AI 队友与对手 · 原生体验修复
 
-- offline_dev/lan/server.cpp：C++ LAN 服务端入口；大厅、房间、聊天、社交、邮件、战队与对局同步。使用 Winsock 网络和 Windows SQLite 恢复存储。
-- offline_dev/src/：C++ 启动器、本地后端、原生客户端适配、PVP/PVE AI、战斗、显示与输入修复；并非所有游戏逻辑都运行在 LAN 服务端上。
-- offline_dev/tools/：C++ 单元测试和构建工具。服务端不是 Python 实现；本地开发工程中的 Python 主要用于测试、分析和打包，机器专用脚本未收录。
-- offline_dev/resources/：文本资源定义与本地说明 HTML，不包含原版美术及解包资源。
+[![构建与单元测试](https://github.com/TeDaShiZiTou/Patrix_CN0806_Server/actions/workflows/build.yml/badge.svg)](https://github.com/TeDaShiZiTou/Patrix_CN0806_Server/actions/workflows/build.yml)
+![平台：Windows x86](https://img.shields.io/badge/Windows-x86-0078D4)
+![语言：C++17](https://img.shields.io/badge/C%2B%2B-17-00599C)
 
-## 构建
+[快速上手](#快速上手) · [构建指南](BUILDING.md) · [部署与联机](docs/USAGE.md) · [项目结构](docs/ARCHITECTURE.md) · [改动记录](CHANGELOG.md)
 
-要求 Windows 10/11、Visual Studio 2022 或 Build Tools（Desktop development with C++、MSVC x86/x64）、Windows 10/11 SDK。目标为 **x86 / C++17**。使用 x86 Native Tools Command Prompt，或让脚本通过 vswhere 查找工具链。
+## 项目介绍
 
-从仓库根目录执行：
+本项目由 **C++ LAN 服务端、原生客户端适配 DLL 与启动器** 组成：服务端负责大厅、房间和联机会话等共享状态；适配层连接匹配的原版客户端，处理本地功能、游戏流程和原生兼容修复。并不是把整个游戏重写成独立服务端，也不是 Python 服务端。
 
-1. 仅服务端：offline_dev/build_lan.cmd
-2. 全部源码程序：offline_dev/build.cmd
-3. 九套独立 C++ 单测：offline_dev/tools/test.cmd
+仓库提供源代码、编译脚本、测试和文档。运行游戏仍需自行准备合法取得、版本匹配的原版客户端；仅克隆仓库或启动服务端不会自动获得客户端及游戏资源。
 
-产物位于 build/bin/，测试产物位于 build/tests/；不覆盖原游戏。上述构建与正式运行不依赖 Python。
+## 功能概览
 
-## 运行
+| 模块 | 当前实现 |
+| --- | --- |
+| 启动与本地功能 | 图形启动入口、本地角色与装备、原生大厅接入、进出对局生命周期管理 |
+| 局域网大厅 | 房主创建、IPv4 加入、房间与席位、准备状态、聊天、重连与状态恢复 |
+| 社交与持久化 | 好友、邮件、战队与恢复数据，按相应模块写入本地存储 |
+| PVP | 激斗、团队激斗、道具战、金币战的已有适配与规则衔接 |
+| PVE | 天空之城、黄金十二宫及难度选择；按开放席位补充 AI 队友 |
+| AI | PVP / PVE 移动与战斗、视线与散布、传送点与跨落差导航、补给及原生道具使用 |
+| 训练 | 原生四项训练课程的入口、配装、成绩与完成流程修复 |
+| 显示与战斗修复 | 仅对局无边框全屏、高分辨率 HUD、近战判定、死亡动作衔接、复活位置及场景分区同步 |
 
-运行 build/bin/PatrixLanServer.exe --port 31415。默认 TCP/UDP 端口为 31415。只在可信局域网开放所需防火墙端口，不要未经安全评估直接暴露到互联网。邮件、战队和恢复状态默认写入程序旁的 RebornData/LanMail；该目录不要提交到 Git。
+这里列出的是代码覆盖范围，不代表全部地图、武器、流程和运行条件均已完成实机验收。详细变化见 [CHANGELOG.md](CHANGELOG.md)。
 
-客户端适配入口需与匹配的原版客户端文件放在同一目录。构建成功不等于单靠本仓库就能启动游戏。原生 RVA 与结构偏移只适用于匹配版本。详见 [BUILDING.md](BUILDING.md)。
+## 快速上手
 
-## 当前修复与验证范围
+### 1. 获取源码与准备环境
 
-源码包含原生 PVE 六项选图/难度映射、复活分区同步和地面/墙体/落脚足迹校验、PVP 死亡动画交接、道具模式映射、AI 导航/道具使用、仅对局无边框全屏等现有实现；本次整理不改写运行逻辑。
+安装 **Git、Visual Studio 2022 / Build Tools 的“使用 C++ 的桌面开发”组件，以及 Windows SDK**。目标平台为 **x86**，即使系统是 64 位也不要改成 x64 构建。
 
-既有原生工程观察使用隔离 QA 构建，exact_release_native_verified=false。物理前台、跨机器 LAN、多小时稳定性、自然 PVE 通关仍未全部验收，不宣称 AI 可独立自然通关。源码发布的编译和单测结果以实际执行及 GitHub Actions 为准。
+在 PowerShell 中执行：
 
-## 权利边界
+```powershell
+git clone https://github.com/TeDaShiZiTou/Patrix_CN0806_Server.git
+Set-Location .\Patrix_CN0806_Server
+```
 
-不包含原版客户端、资源、用户数据或逆向数据库。未擅自为既有代码附加 MIT/GPL 等新许可证；可见源码不等于拥有无限制再许可或商业使用权。原游戏及第三方内容权利归各自权利人。详见 [NOTICE.md](NOTICE.md)。
+### 2. 编译
+
+从仓库根目录执行。脚本可通过 `vswhere` 查找工具链，也可在 x86 Native Tools 命令提示符中运行：
+
+```powershell
+# 构建服务端、客户端适配 DLL 和两个启动入口
+.\offline_devuild.cmd
+if ($LASTEXITCODE -ne 0) { throw '构建失败，请检查编译输出。' }
+
+# 运行九套 C++ 单元测试
+.\offline_dev	ools	est.cmd
+if ($LASTEXITCODE -ne 0) { throw '单元测试失败。' }
+```
+
+只需要服务端时，可单独执行 `.\offline_devuild_lan.cmd`。构建不需要 Python，也不需要先安装独立 MySQL 服务。
+
+| 输出文件 | 用途 |
+| --- | --- |
+| `build/bin/PatrixLanServer.exe` | LAN 服务端 |
+| `build/bin/RebornNative.dll` | 原生客户端适配层 |
+| `build/bin/PatrixReborn.exe` | 游戏启动入口 |
+| `build/bin/PatrixLauncher.exe` | 同一启动程序的兼容文件名 |
+
+### 3. 部署到匹配客户端
+
+将上述四个文件放入匹配客户端的根目录，与 `Game.exe`、`patrix_md.dll` 和原版资源同级，并复制仓库中的 `offline_dev/resources/web/` 文本页面。完整的 PowerShell 部署示例及目录布局见[部署与联机指南](docs/USAGE.md#客户端部署)。
+
+从客户端目录启动：
+
+```powershell
+.\PatrixLauncher.exe
+```
+
+无参数启动会打开图形入口，可选择本地游戏、创建局域网房主或加入房主。首次使用建议先完成本地启动，再尝试联机。
+
+### 4. 局域网联机
+
+在房主电脑的客户端目录运行：
+
+```powershell
+.\PatrixLauncher.exe --lan-host 31415
+```
+
+在另一台电脑的客户端目录运行，下面的 IPv4 地址需替换为房主实际地址：
+
+```powershell
+.\PatrixLauncher.exe --lan-join 192.168.1.10:31415
+```
+
+房主模式会管理服务端进程，不必再手动启动同端口的服务端。双方应使用匹配的客户端及同一版本的本项目程序。默认使用 TCP `31415`；局域网发现使用同端口 UDP。独立服务端、端口设置与排障见[运行说明](docs/USAGE.md)。
+
+## 项目结构
+
+```text
+Patrix_CN0806_Server/
+├─ offline_dev/
+│  ├─ lan/                 # LAN 服务端、协议、联机会话与存储
+│  ├─ src/                 # 启动器、客户端适配、AI 与游戏流程修复
+│  ├─ resources/           # 文本资源定义与启动页面
+│  ├─ tools/               # 工具链发现脚本与 C++ 单元测试
+│  ├─ build.cmd            # 完整构建
+│  └─ build_lan.cmd        # 仅构建服务端
+├─ tests/fixtures/         # 独立测试数据
+├─ docs/                   # 部署、架构与文档图片
+├─ .github/workflows/      # Windows x86 持续集成
+├─ BUILDING.md             # 构建与测试指南
+└─ CHANGELOG.md            # 中文改动记录
+```
+
+更详细的模块边界和源码入口见[项目结构与开发导航](docs/ARCHITECTURE.md)。
+
+## 验证状态
+
+- 已有发布提交的本地完整构建、九套 C++ 单测，以及 GitHub Actions 的 Windows x86 构建与单测通过；最新结果以页面顶部的构建状态为准。
+- 原生功能的已有观察包含隔离 QA 构建和定向测试，不能替代全部正式客户端场景验收。
+- 物理前台输入与全屏切换、跨机器 LAN、多小时稳定性、自然 PVE 通关等仍需进一步验证；不承诺 AI 能独立完成两张 PVE 地图。
+
+## 文档与反馈
+
+| 文档 | 内容 |
+| --- | --- |
+| [构建与测试](BUILDING.md) | 工具链、编译命令、产物、九套测试及构建排障 |
+| [部署与联机](docs/USAGE.md) | 客户端目录、图形入口、房主/加入、独立服务端、参数与常见问题 |
+| [项目结构](docs/ARCHITECTURE.md) | 服务端、适配层、AI 与关键源码位置 |
+| [改动记录](CHANGELOG.md) | 按功能归类的中文改动与验证边界 |
+| [权利说明](NOTICE.md) | 原版内容及既有代码的分发边界 |
+
+反馈问题请使用 [Issues](https://github.com/TeDaShiZiTou/Patrix_CN0806_Server/issues)，说明客户端版本、使用的提交号、启动方式、模式与地图、复现步骤和实际现象。欢迎提供可复现的问题报告与 Pull Request。
+
+## 权利说明
+
+本项目不是官方服务。游戏名称、商标及第三方内容的权利归各自权利人所有；本仓库未另行附加 MIT / GPL 等许可证。使用及分发前请阅读 [NOTICE.md](NOTICE.md)。
